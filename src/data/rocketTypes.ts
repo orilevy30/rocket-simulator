@@ -6,7 +6,7 @@ export type ExhaustStyle = 'liquid' | 'solid' | 'hybrid';
 
 export interface RocketPartLayout {
   id: string;
-  /** Formal Hebrew display name (zero emojis, zero slang) */
+  /** Formal Hebrew display name (grades 7-9, zero emojis, zero slang) */
   name: string;
   /** Standard English aerospace term */
   englishName: string;
@@ -50,7 +50,7 @@ export interface RocketTypeConfig {
   name: string;
   /** Short label for segmented tabs */
   shortName: string;
-  /** Concise formal Hebrew subtitle */
+  /** Concise formal Hebrew subtitle (grades 7-9) */
   subtitle: string;
   /** Representative real-world engineering family */
   referenceClass: string;
@@ -480,8 +480,8 @@ export const ROCKET_TYPES: Record<RocketPropulsionType, RocketTypeConfig> = {
     id: 'liquid',
     name: 'רקטת דלק נוזלי',
     shortName: 'דלק נוזלי',
-    subtitle: 'משגר מסלולי דו-שלבי עם מיכלי LOX ו-RP-1, משאבת טורבו ובקרת מצערת מלאה',
-    referenceClass: 'משגרי חלל מסלוליים (דוגמת Falcon 9 / Saturn)',
+    subtitle: 'טיל גבוה וצר עם שני מיכלי נוזלים נפרדים, משאבת טורבו ושליטה מלאה בעוצמת הדחף',
+    referenceClass: 'משגרי חלל מסלוליים (כגון Falcon 9 ו-Saturn)',
     bodyRadius: 0.92,
     fairingRadius: 1.12,
     totalHeight: 20.55,
@@ -505,8 +505,8 @@ export const ROCKET_TYPES: Record<RocketPropulsionType, RocketTypeConfig> = {
     id: 'solid',
     name: 'רקטת דלק מוצק',
     shortName: 'דלק מוצק',
-    subtitle: 'מאיץ רחב וקשיח בעל דחף ראשוני אדיר ומעטפת לחץ מחולקת ללא משאבות',
-    referenceClass: 'מאיצים ומשגרים מוצקים (דוגמת SRB / Minotaur / Vega)',
+    subtitle: 'מאיץ רחב וחזק עם דלק מוצק יצוק בפנים — מפיק דחף אדיר מיד ללא משאבות או שסתומים',
+    referenceClass: 'מאיצים ומשגרים מוצקים (כגון SRB, Minotaur ו-Vega)',
     bodyRadius: 1.38,
     totalHeight: 14.25,
     centerY: SOLID_CENTER_Y,
@@ -521,7 +521,7 @@ export const ROCKET_TYPES: Record<RocketPropulsionType, RocketTypeConfig> = {
       ispSeconds: 268,
       throttleable: false,
       throttleLockReason:
-        'במנוע דלק מוצק לא ניתן לווסת או לכבות את הדחף לאחר ההצתה, מכיוון שהדלק והמחמצן מעורבבים יחד בגרגיר אחד והבעירה נמשכת עד לכלותו.',
+        'במנוע דלק מוצק אי אפשר להחליש או לכבות את המנוע אחרי ההצתה, מפני שהדלק והמחמצן מעורבבים יחד בגוש אחד והבעירה נמשכת עד שהחומר נגמר.',
       dragAreaM2: 16.0,
       dragCoefficient: 0.42,
       exhaustStyle: 'solid',
@@ -531,8 +531,8 @@ export const ROCKET_TYPES: Record<RocketPropulsionType, RocketTypeConfig> = {
     id: 'hybrid',
     name: 'רקטה היברידית',
     shortName: 'היברידית',
-    subtitle: 'מחמצן נוזלי/גזי עליון, מכלול שסתום ומד לחץ מרכזי ותא בעירה עם דלק מוצק חלול',
-    referenceClass: 'רקטות מחקר ותת-מסלוליות (דוגמת SpaceShipTwo)',
+    subtitle: 'משלבת מיכל מחמצן נוזלי אחד למעלה, שסתום בקרה באמצע ודלק מוצק חלול למטה',
+    referenceClass: 'רקטות מחקר ותת-מסלוליות (כגון SpaceShipTwo)',
     bodyRadius: 1.12,
     upperRadius: 0.86,
     valveRadius: 0.94,
@@ -563,7 +563,7 @@ export const ROCKET_TYPE_LIST: RocketTypeConfig[] = [
 ];
 
 // ============================================================================
-// BUILDER LAB BLUEPRINTS & SCIENTIFIC REJECTION ENGINE
+// BUILDER LAB BLUEPRINTS & SCIENTIFIC REJECTION ENGINE (GRADES 7-9)
 // ============================================================================
 
 function toSlots(parts: RocketPartLayout[], orderIds: string[]): BuilderSlot[] {
@@ -618,7 +618,7 @@ export const BUILDER_CONFIGS: Record<RocketPropulsionType, BuilderRocketConfig> 
     rocketType: 'liquid',
     title: 'סדנת הרכבה: רקטת דלק נוזלי',
     description:
-      'הרכיבו משגר דלק נוזלי מלא הכולל שני מיכלים נפרדים, משאבת טורבו, נחיר דה-לוואל וחיפוי מתפצל, תוך סינון רכיבים השייכים לטכנולוגיות הנעה אחרות.',
+      'הרכב רקטת דלק נוזלי מלאה הכוללת שני מיכלים נפרדים, משאבת טורבו, נחיר פליטה וחרטום מתפצל. היזהר לא לבחור חלקים ששייכים לרקטות מסוג אחר.',
     slots: toSlots(LIQUID_PARTS, LIQUID_BUILD_ORDER),
     validPartIds: LIQUID_BUILD_ORDER,
     distractorPartIds: [
@@ -633,7 +633,7 @@ export const BUILDER_CONFIGS: Record<RocketPropulsionType, BuilderRocketConfig> 
     rocketType: 'solid',
     title: 'סדנת הרכבה: רקטת דלק מוצק',
     description:
-      'הרכיבו מאיץ דלק מוצק עתיר דחף בעל מעטפת לחץ מחולקת, מצת פירוטכני עליון ונחיר גרפיט ישיר — ללא צנרת דלק נוזלי או משאבות טורבו.',
+      'הרכב מאיץ דלק מוצק בעל מעטפת לחץ חזקה, מצת עליון ונחיר גרפיט ישיר — בלי מיכלי נוזלים ובלי משאבת טורבו.',
     slots: toSlots(SOLID_PARTS, SOLID_BUILD_ORDER),
     validPartIds: SOLID_BUILD_ORDER,
     distractorPartIds: [
@@ -648,7 +648,7 @@ export const BUILDER_CONFIGS: Record<RocketPropulsionType, BuilderRocketConfig> 
     rocketType: 'hybrid',
     title: 'סדנת הרכבה: רקטה היברידית',
     description:
-      'הרכיבו רקטה היברידית המשלבת מיכל מחמצן נוזלי אחד בלבד, מכלול שסתום בקרת זרימה ותא בעירה עם דלק מוצק חלול.',
+      'הרכב רקטה היברידית עם מיכל מחמצן נוזלי אחד בלבד, שסתום בקרת זרימה במרכז ותא בעירה המכיל דלק מוצק חלול.',
     slots: toSlots(HYBRID_PARTS, HYBRID_BUILD_ORDER),
     validPartIds: HYBRID_BUILD_ORDER,
     distractorPartIds: [
@@ -663,40 +663,40 @@ export const BUILDER_CONFIGS: Record<RocketPropulsionType, BuilderRocketConfig> 
 
 const SPECIFIC_REJECTION_REASONS: Record<string, string> = {
   'liquid:sol-casing-grain':
-    'גרגיר דלק מוצק מעורבב אינו תואם לרקטת דלק נוזלי. במנוע נוזלי הדלק (RP-1) והמחמצן (LOX) מאוחסנים במיכלים נפרדים ומוזרמים לתא הבעירה דרך משאבת טורבו.',
+    'גוש דלק מוצק מעורבב אינו מתאים לרקטת דלק נוזלי. ברקטה נוזלית הדלק והמחמצן מאוחסנים בנפרד וזורמים לתא הבעירה דרך משאבת טורבו.',
   'liquid:sol-igniter':
-    'מצת פירוטכני עליון מיועד להצתת ליבת דלק מוצק לאורך כל אורך המעטפת. ברקטת דלק נוזלי ההצתה מתבצעת ישירות בתא הבעירה התחתון עם פתיחת המזרקים.',
+    'מצת עליון מיועד להדלקת תעלה ארוכה של דלק מוצק. ברקטת דלק נוזלי ההצתה מתרחשת למטה, ישירות בתוך תא הבעירה.',
   'liquid:hyb-valve-injector':
-    'מכלול שסתום המחמצן היחיד מיועד להזרקת מחמצן מעל גליל דלק מוצק היברידי. ברקטת דלק נוזלי נדרשת מערכת משאבת טורבו דו-ערוצית לשני נוזלים.',
+    'שסתום מחמצן יחיד מיועד לרקטה היברידית שבה יש רק נוזל אחד. ברקטת דלק נוזלי צריך משאבת טורבו שדוחפת שני נוזלים נפרדים.',
   'liquid:hyb-combustion-grain':
-    'תא בעירה המכיל דלק מוצק חלול שייך להנעה היברידית. ברקטת דלק נוזלי תא הבעירה חלול לחלוטין ושורף רסס דלק ומחמצן נוזליים בלבד.',
+    'תא בעירה עם גליל דלק מוצק שייך לרקטה היברידית. ברקטת דלק נוזלי תא הבעירה ריק מחומר מוצק ושורף רסס נוזלים בלבד.',
   'liquid:sol-nozzle':
-    'נחיר הגרפיט הרחב והקצר מותאם לעגינה ישירה לבסיס מאיץ מוצק ללא קירור נוזלי. במנוע דלק נוזלי נדרש נחיר דה-לוואל עם קירור רגנרטיבי וטבעת היגוי Gimbal.',
+    'נחיר גרפיט קצר ועבה מתאים לחיבור ישיר מתחת לדלק מוצק. למנוע דלק נוזלי צריך נחיר דה-לוואל עם תעלות קירור ומנגנון הטיה (Gimbal).',
   'solid:liq-turbopump':
-    'ברקטת דלק מוצק אין צורך במשאבת טורבו או בצנרת הזנה, משום שהדלק והמחמצן יצוקים מראש יחד בתוך מעטפת הלחץ כגרגיר מוצק אחד.',
+    'ברקטת דלק מוצק אין צורך במשאבת טורבו, מפני שאין בה נוזלים שצריך לשאוב — הדלק והמחמצן כבר יצוקים יחד בתוך הגוף.',
   'solid:liq-lox-tank':
-    'מנוע דלק מוצק אינו משתמש בחמצן נוזלי קריוגני. המחמצן הכימי (כגון אמוניום פרכלורט) כבר מעורבב בצורה מוצקה בתוך גרגיר הדלק.',
+    'רקטת דלק מוצק אינה משתמשת בחמצן נוזלי קר. החומר המחמצן כבר מעורבב במצב מוצק בתוך גרגיר הדלק.',
   'solid:liq-fuel-tank':
-    'אין מיכל דלק נוזלי ברקטת דלק מוצק — כל הדלק והמחמצן מאוחסנים במצב צבירה מוצק בתוך מעטפת הלחץ המרכזית.',
+    'אין מיכל דלק נוזלי ברקטת דלק מוצק. כל הדלק נמצא במצב מוצק בתוך מעטפת הלחץ המרכזית.',
   'solid:hyb-valve-injector':
-    'לא ניתן לשלב שסתום בקרת זרימה במנוע דלק מוצק, שכן אין זרימת מחמצן בין מיכלים ואי אפשר לווסת את קצב הבעירה לאחר ההצתה.',
+    'אי אפשר להתקין שסתום זרימה ברקטת דלק מוצק, כי אין זרימת מחמצן בין מיכלים ואי אפשר לשלוט בקצב הבעירה אחרי ההצתה.',
   'solid:hyb-ox-tank':
-    'ברקטת דלק מוצק אין מיכל מחמצן נפרד; המחמצן משולב כימית בתוך חומר ההדף המוצק במעטפת הלחץ.',
+    'ברקטת דלק מוצק אין מיכל מחמצן נפרד. המחמצן כבר משולב בתוך גוש הדלק המוצק עצמו.',
   'hybrid:liq-turbopump':
-    'רקטה היברידית אינה זקוקה למשאבת טורבו דו-ערוצית מורכבת, משום שרק המחמצן זורם כנוזל בלחץ עצמי או הליום אל תא הבעירה שבו הדלק כבר קבוע כמוצק.',
+    'רקטה היברידית אינה זקוקה למשאבת טורבו כפולה, כי רק המחמצן זורם כנוזל בלחץ מהמיכל העליון אל תא הבעירה.',
   'hybrid:liq-fuel-tank':
-    'ברקטה היברידית אין מיכל דלק נוזלי. הדלק מצוי במצב מוצק (כגון פאראפין או גומי HTPB) בתוך תא הבעירה התחתון, ורק המחמצן מאוחסן במיכל העליון.',
+    'ברקטה היברידית אין מיכל דלק נוזלי. הדלק הוא גליל מוצק בתוך תא הבעירה התחתון, ורק המחמצן נמצא במיכל למעלה.',
   'hybrid:sol-casing-grain':
-    'מעטפת דלק מוצק מעורבב מכילה גם מחמצן בתוך הגרגיר ואינה מאפשרת כיבוי או ויסות. במנוע היברידי הגליל המוצק מכיל דלק בלבד, ללא מחמצן.',
+    'מעטפת של דלק מוצק מכילה גם מחמצן בתוך הגוש ואי אפשר לכבות אותה. ברקטה היברידית הגליל המוצק מכיל דלק בלבד.',
   'hybrid:sol-igniter':
-    'מצת פירוטכני מלא למאיץ מוצק אינו מתאים לתצורה היברידית, שבה תא הבעירה מוצת במקביל לפתיחת שסתום המחמצן המבוקר.',
+    'מצת של מאיץ מוצק מלא אינו מתאים לרקטה היברידית, שבה הבעירה מתחילה רק כאשר פותחים את שסתום המחמצן.',
   'hybrid:liq-legs':
-    'רגלי נחיתה מתקפלות של משגר מסלולי כבד אינן תואמות לגיאומטריה ולמסת רקטת המחקר ההיברידית, המשתמשת בסנפירים משוכים לייצוב אווירודינמי.',
+    'רגלי הנחיתה האלו מיועדות למשגר דלק נוזלי כבד שנוחת אנכית. הרקטה ההיברידית משתמשת בסנפירים לייצוב בטיסה.',
 };
 
 /**
- * Returns a precise, formal Hebrew aerospace engineering explanation
- * describing why an incompatible part cannot be installed on targetRocket.
+ * Returns a clear grades 7-9 formal Hebrew explanation describing why
+ * an incompatible part cannot be installed on targetRocket.
  */
 export function getBuilderRejectionReason(
   targetRocket: RocketPropulsionType,
@@ -708,13 +708,13 @@ export function getBuilderRejectionReason(
   }
   const targetName = ROCKET_TYPES[targetRocket].name;
   if (partId.startsWith('liq-')) {
-    return `רכיב זה מתוכנן עבור מערכת דלק נוזלי ואינו תואם לתצורה המבנית ולמערכת ההנעה של ${targetName}.`;
+    return `חלק זה מתוכנן לרקטת דלק נוזלי ואינו מתאים למבנה ולשיטת ההנעה של ${targetName}.`;
   }
   if (partId.startsWith('sol-')) {
-    return `רכיב זה מיועד למאיץ דלק מוצק ואינו מתאים למבנה או לאופן הבעירה של ${targetName}.`;
+    return `חלק זה מתוכנן לרקטת דלק מוצק ואינו מתאים לשיטת הבעירה של ${targetName}.`;
   }
   if (partId.startsWith('hyb-')) {
-    return `רכיב זה מותאם לארכיטקטורה הדו-שלבית של רקטה היברידית ואינו תואם ל${targetName}.`;
+    return `חלק זה שייך לרקטה היברידית ואינו מתאים לתכנון של ${targetName}.`;
   }
-  return `רכיב זה אינו תואם לתצורה ההנדסית של ${targetName}.`;
+  return `חלק זה אינו מתאים לתכנון ההנדסי של ${targetName}.`;
 }

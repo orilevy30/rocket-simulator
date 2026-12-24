@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   CheckCircle2,
   Cpu,
@@ -42,7 +43,10 @@ import { PartPreviewTurntable } from '../parts/PartInspectorModels';
 export interface LearningLabViewProps {
   rocketType: RocketPropulsionType;
   onChangeRocketType: (type: RocketPropulsionType) => void;
-  onLaunchBuiltRocket: (type: RocketPropulsionType) => void;
+  onLaunchBuiltRocket: (
+    type: RocketPropulsionType,
+    missingParts?: string[]
+  ) => void;
   onInspectPart: (rocketType: RocketPropulsionType, partId: string) => void;
 }
 
@@ -133,6 +137,10 @@ export function LearningLabView({
   const placedSet = useMemo(() => new Set(placedPartIds), [placedPartIds]);
   const totalRequired = builderConfig.validPartIds.length;
   const isBuildComplete = placedPartIds.length >= totalRequired;
+  const missingBuilderParts = useMemo(
+    () => builderConfig.validPartIds.filter((id) => !placedSet.has(id)),
+    [builderConfig.validPartIds, placedSet]
+  );
   const buildProgressPercent = Math.round(
     (placedPartIds.length / totalRequired) * 100
   );
@@ -193,7 +201,7 @@ export function LearningLabView({
       setPlacedPartIds((prev) => [...prev, partId]);
       setBuilderFeedback({
         type: 'success',
-        message: `הרכיב "${partInfo?.name ?? partId}" הותקן בהצלחה במקומו בתרשים ההנדסי.`,
+        message: `הרכיב "${partInfo?.name ?? partId}" הותקן בהצלחה במקומו בתרשים.`,
         key: Date.now(),
       });
     } else {
@@ -224,7 +232,7 @@ export function LearningLabView({
     const slotInfo = ROCKET_PARTS_DATA[slotPartId];
     setBuilderFeedback({
       type: 'success',
-      message: `עמדה פנויה עבור רכיב מקטגוריית ${slotInfo?.categoryLabel ?? 'מבנה'} (${slotInfo?.locationLabel ?? ''}). בחרו את הרכיב המתאים מרשימת החלקים.`,
+      message: `עמדה פנויה עבור חלק מקטגוריית ${slotInfo?.categoryLabel ?? 'מבנה'} (${slotInfo?.locationLabel ?? ''}). בחר את החלק המתאים מרשימת החלקים.`,
       key: Date.now(),
     });
   };
@@ -276,14 +284,17 @@ export function LearningLabView({
       </div>
 
       {subTab === 'library' ? (
-        /* TAB A: Learning Library (Learn by Part) */
+        /* TAB A: Learning Library */
         <div className="library-layout">
-          {/* Right / Main Catalog Grid */}
           <section
             className="library-catalog-panel glass-panel"
             aria-label="קטלוג רכיבי רקטות"
           >
-            <div className="category-filter-bar" role="group" aria-label="סינון לפי קטגוריה">
+            <div
+              className="category-filter-bar"
+              role="group"
+              aria-label="סינון לפי קטגוריה"
+            >
               <button
                 type="button"
                 className={`filter-pill-btn ${
@@ -347,7 +358,7 @@ export function LearningLabView({
             </div>
           </section>
 
-          {/* Left Detail View: Rotating 3D Preview + Comparison Table + Quiz */}
+          {/* Left Detail View: Rotating 3D Preview + Why It Matters + Comparison Table + Quiz */}
           <aside
             key={activeLibraryPart.id}
             className="library-detail-panel glass-panel-strong animate-fade-in"
@@ -356,7 +367,7 @@ export function LearningLabView({
             <div className="library-preview-stage">
               <PartPreviewTurntable
                 partId={activeLibraryPart.id}
-                height={210}
+                height={200}
               />
             </div>
 
@@ -377,8 +388,17 @@ export function LearningLabView({
               </div>
 
               <p className="part-summary-text">
-                {activeLibraryPart.engineeringRole}
+                {activeLibraryPart.whyItMatters}
               </p>
+
+              <div className="key-fact-box">
+                <span className="highlight-label is-fact">
+                  <span>עובדת מפתח מספרית</span>
+                </span>
+                <p className="highlight-text">
+                  {activeLibraryPart.keyNumberFact}
+                </p>
+              </div>
 
               {/* Comparison Table: "באילו רקטות החלק קיים" */}
               <div>
@@ -528,7 +548,7 @@ export function LearningLabView({
           </aside>
         </div>
       ) : (
-        /* TAB B: Builder Lab (Build Your Own Rocket) */
+        /* TAB B: Builder Lab */
         <div className="builder-layout">
           {/* Right-Side Rocket Selector + Shuffled Parts Picker */}
           <aside
@@ -539,19 +559,23 @@ export function LearningLabView({
               <div className="panel-section-header">
                 <span className="panel-section-title">
                   <Wrench size={14} />
-                  <span>בחירת תצורת רקטה לבנייה</span>
+                  <span>בחר דגם רקטה לבנייה</span>
                 </span>
                 <button
                   type="button"
                   className="show-all-pill"
                   onClick={handleRestartBuilder}
-                  title="אפס בנייה"
+                  title="אפס את ההרכבה"
                 >
                   אפס
                 </button>
               </div>
 
-              <div className="sim-type-grid" role="group" aria-label="סוג רקטה לבנייה">
+              <div
+                className="sim-type-grid"
+                role="group"
+                aria-label="סוג רקטה לבנייה"
+              >
                 {ROCKET_TYPE_LIST.map((cfg) => (
                   <button
                     key={cfg.id}
@@ -614,8 +638,8 @@ export function LearningLabView({
                 className="part-summary-text"
                 style={{ fontSize: '0.74rem', marginBottom: 4 }}
               >
-                בחרו את הרכיבים המתאימים למבנה {builderRocketConfig.name}. רכיבים
-                ממערכות הנעה שאינן תואמות יידחו עם הסבר הנדסי:
+                בחר את הרכיבים המתאימים למבנה {builderRocketConfig.name}. רכיבים
+                ממערכת הנעה אחרת יידחו עם הסבר מדעי:
               </p>
 
               {builderPickerIds.map((partId) => {
@@ -658,6 +682,22 @@ export function LearningLabView({
                 );
               })}
             </div>
+
+            {/* Failure-Testing Launch CTA when partially assembled */}
+            {placedPartIds.length >= 1 && !isBuildComplete && (
+              <div className="builder-failure-footer">
+                <button
+                  type="button"
+                  className="btn-glass builder-test-fail-btn"
+                  onClick={() =>
+                    onLaunchBuiltRocket(builderRocketType, missingBuilderParts)
+                  }
+                >
+                  <AlertTriangle size={14} />
+                  <span>שגר בכל זאת (בדיקת כשל)</span>
+                </button>
+              </div>
+            )}
           </aside>
 
           {/* Left/Center 3D Blueprint Canvas */}
@@ -697,7 +737,7 @@ export function LearningLabView({
               <DynamicCameraFramer
                 targetRef={builderGroupRef}
                 frameKey={`builder-${builderRocketType}-${builderResetCount}`}
-                padding={1.25}
+                padding={1.48}
                 minDistance={6}
                 maxDistance={60}
               />
@@ -746,15 +786,15 @@ export function LearningLabView({
                   </span>
                 </div>
                 <p className="part-summary-text" style={{ fontSize: '0.78rem' }}>
-                  כל {totalRequired} המכלולים הותקנו בהצלחה בתצורה ההנדסית
-                  הנכונה. ניתן להעביר את הרקטה ישירות לסימולטור הטיסה.
+                  כל {totalRequired} הרכיבים הותקנו בהצלחה במקומם. העבר את הרקטה
+                  ישירות לסימולטור כדי לבדוק את הביצועים שלה באוויר.
                 </p>
                 <div className="btn-pair">
                   <button
                     type="button"
                     className="launch-btn"
                     style={{ height: 36, fontSize: '0.8rem' }}
-                    onClick={() => onLaunchBuiltRocket(builderRocketType)}
+                    onClick={() => onLaunchBuiltRocket(builderRocketType, [])}
                   >
                     <Rocket size={15} />
                     <span>שגר את הרקטה שבניתי בסימולטור</span>

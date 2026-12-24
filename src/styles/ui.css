@@ -1740,3 +1740,474 @@
     display: none;
   }
 }
+
+/* ==========================================================================
+   6. Phase 3 Upgrades: Grades 7-9 Highlights, Crash Report Modal & Water Lab
+   ========================================================================== */
+
+.topnav-mode-btn.is-water-tab {
+  border-color: rgba(56, 189, 248, 0.22);
+}
+
+.topnav-mode-btn.is-water-tab.is-active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.3), rgba(56, 189, 248, 0.24));
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+/* Inspection Highlights: Why It Matters + Key Number Fact */
+.inspect-highlights {
+  padding: 0 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.why-matters-box {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.11), rgba(99, 102, 241, 0.09));
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.key-fact-box {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.11), rgba(16, 185, 129, 0.08));
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.highlight-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.highlight-label.is-fact {
+  color: #fde68a;
+}
+
+.highlight-text {
+  font-size: 0.76rem;
+  line-height: 1.46;
+  color: var(--text-primary);
+}
+
+/* Phase Badge Crash State */
+.phase-badge.is-crash {
+  color: #ffe4e6;
+  background: rgba(225, 29, 72, 0.32);
+  border-color: rgba(251, 113, 133, 0.72);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.35);
+}
+
+/* Incomplete Rocket Warning in Simulator */
+.incomplete-warning-card {
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(251, 113, 133, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.incomplete-warning-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fecdd3;
+}
+
+.incomplete-warning-list {
+  font-size: 0.73rem;
+  line-height: 1.44;
+  color: #ffe4e6;
+}
+
+/* Builder Failure-Testing Footer */
+.builder-failure-footer {
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(6, 11, 20, 0.45);
+  flex-shrink: 0;
+}
+
+.builder-test-fail-btn {
+  width: 100%;
+  height: 36px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+.builder-test-fail-btn:hover {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(251, 191, 36, 0.68);
+}
+
+/* Crash Report Modal (Shared by Space & Water Rocket Simulators) */
+.crash-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: rgba(4, 7, 14, 0.52);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.crash-modal-card {
+  width: min(470px, calc(100vw - 32px));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-color: rgba(251, 113, 133, 0.48);
+  box-shadow: 0 22px 60px rgba(2, 6, 23, 0.8), 0 0 36px rgba(244, 63, 94, 0.22);
+}
+
+.crash-accent-bar {
+  height: 4px;
+  width: 100%;
+  background: linear-gradient(90deg, #f43f5e, #fb923c);
+}
+
+.crash-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.crash-icon-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(244, 63, 94, 0.2);
+  border: 1px solid rgba(251, 113, 133, 0.55);
+  color: #fda4af;
+}
+
+.crash-tag-pill {
+  display: inline-block;
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: #fda4af;
+  margin-bottom: 2px;
+}
+
+.crash-modal-title {
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.crash-modal-body {
+  padding: 15px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.crash-headline {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.48;
+  color: #ffe4e6;
+}
+
+.crash-physics-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.crash-box-label {
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: #7dd3fc;
+}
+
+.crash-physics-text {
+  font-size: 0.81rem;
+  line-height: 1.54;
+  color: var(--text-secondary);
+}
+
+.crash-fix-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.crash-fix-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #6ee7b7;
+}
+
+.crash-fix-text {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #d1fae5;
+}
+
+.crash-modal-footer {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(6, 11, 20, 0.45);
+}
+
+.crash-fix-toggle {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 0.82rem;
+}
+
+.crash-return-btn {
+  height: 38px;
+  font-size: 0.84rem;
+}
+
+/* Water Rocket Lab (Tab 5) */
+.fin-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.attempts-table-panel {
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.attempts-empty-text {
+  font-size: 0.76rem;
+  line-height: 1.48;
+  color: var(--text-muted);
+}
+
+.attempts-table-wrap {
+  overflow-x: auto;
+}
+
+.attempts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+}
+
+.attempts-table th,
+.attempts-table td {
+  padding: 6px 5px;
+  text-align: center;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  white-space: nowrap;
+}
+
+.attempts-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.68rem;
+}
+
+.attempts-table td {
+  color: var(--text-primary);
+}
+
+.outcome-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.outcome-badge.is-ok {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.outcome-badge.is-spin {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+}
+
+.outcome-badge.is-crash {
+  color: #fecdd3;
+  background: rgba(244, 63, 94, 0.22);
+  border: 1px solid rgba(251, 113, 133, 0.55);
+}
+
+/* Water Rocket Classroom Guide Sub-View */
+.water-guide-root {
+  position: fixed;
+  inset: 0;
+  padding: 128px 18px 18px;
+  overflow-y: auto;
+}
+
+.water-guide-grid {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.water-guide-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guide-card {
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.analogy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.analogy-table th,
+.analogy-table td {
+  padding: 9px 10px;
+  text-align: right;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  line-height: 1.48;
+}
+
+.analogy-table th {
+  background: rgba(15, 23, 42, 0.85);
+  color: #bae6fd;
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+.analogy-table td {
+  background: rgba(6, 11, 20, 0.52);
+  color: var(--text-secondary);
+}
+
+.analogy-strong {
+  color: var(--text-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.analogy-accent {
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.guide-bullet-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.guide-bullet-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.guide-bullet-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  flex-shrink: 0;
+  margin-top: 8px;
+}
+
+.guide-bullet-dot.is-safety {
+  background: #fb7185;
+}
+
+.guide-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.safety-card {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.12), rgba(15, 23, 42, 0.82));
+  border-color: rgba(251, 113, 133, 0.42);
+}
+
+.safety-title {
+  color: #fecdd3;
+}
+
+.safety-title svg {
+  color: #fb7185;
+}
+
+@media (max-width: 1280px) {
+  .topnav-mode-btn {
+    padding: 0 9px;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 1024px) {
+  .water-guide-grid {
+    grid-template-columns: 1fr;
+  }
+}

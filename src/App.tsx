@@ -8,6 +8,7 @@ import { AssemblyModeView } from './components/modes/AssemblyModeView';
 import { InspectionModeView } from './components/modes/InspectionModeView';
 import { SimulatorModeView } from './components/modes/SimulatorModeView';
 import { LearningLabView } from './components/modes/LearningLabView';
+import { WaterRocketLabView } from './components/modes/WaterRocketLabView';
 import './styles/ui.css';
 
 export function App() {
@@ -17,6 +18,7 @@ export function App() {
   const [inspectedPartId, setInspectedPartId] = useState<string>(
     ROCKET_TYPES.liquid.parts[0].id
   );
+  const [simMissingParts, setSimMissingParts] = useState<string[]>([]);
 
   // Escape clears selection in Assembly Mode or returns from Inspection Mode
   useEffect(() => {
@@ -38,6 +40,7 @@ export function App() {
     setRocketType(nextType);
     setSelectedPartId(null);
     setInspectedPartId(ROCKET_TYPES[nextType].parts[0].id);
+    setSimMissingParts([]);
   }, []);
 
   const handleSelectMode = useCallback(
@@ -74,14 +77,19 @@ export function App() {
   );
 
   const handleLaunchBuiltRocket = useCallback(
-    (builtType: RocketPropulsionType) => {
+    (builtType: RocketPropulsionType, missingParts: string[] = []) => {
       setRocketType(builtType);
       setSelectedPartId(null);
       setInspectedPartId(ROCKET_TYPES[builtType].parts[0].id);
+      setSimMissingParts(missingParts);
       setActiveMode('simulator');
     },
     []
   );
+
+  const handleClearMissingParts = useCallback(() => {
+    setSimMissingParts([]);
+  }, []);
 
   return (
     <div className="lab-shell">
@@ -114,6 +122,8 @@ export function App() {
         <SimulatorModeView
           rocketType={rocketType}
           onChangeRocketType={handleChangeRocketType}
+          missingParts={simMissingParts}
+          onClearMissingParts={handleClearMissingParts}
         />
       )}
 
@@ -125,6 +135,8 @@ export function App() {
           onInspectPart={handleInspectFromLibrary}
         />
       )}
+
+      {activeMode === 'water-lab' && <WaterRocketLabView />}
     </div>
   );
 }

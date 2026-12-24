@@ -5,6 +5,8 @@ import {
   ArrowRight,
   Cog,
   Cpu,
+  Hash,
+  Info,
   Layers,
   Pause,
   Play,
@@ -124,7 +126,7 @@ export function InspectionModeView({
           <select
             className="inspect-part-select"
             value={validPartId}
-            aria-label="בחירת רכיב לחקר מבודד"
+            aria-label="בחר רכיב לחקר מבודד"
             onChange={(e) => handleChangePart(e.target.value)}
           >
             {rocketConfig.parts.map((layout) => (
@@ -138,7 +140,7 @@ export function InspectionModeView({
             type="button"
             className="btn-glass btn-compact"
             onClick={() => setResetCount((c) => c + 1)}
-            title="איפוס זווית מצלמה"
+            title="אפס את זווית המצלמה"
           >
             <RotateCcw size={13} />
             <span>איפוס מבט</span>
@@ -227,11 +229,11 @@ export function InspectionModeView({
           </section>
         </aside>
 
-        {/* Left-Side Technical Breakdown Panel (2 Tabs) */}
+        {/* Left-Side Technical Breakdown Panel (Grades 7-9 + 2 Tabs) */}
         <article
           key={partInfo.id}
           className="inspect-left-panel glass-panel-strong ui-interactive animate-fade-in"
-          aria-label={`ניתוח הנדסי של ${partInfo.name}`}
+          aria-label={`ניתוח של ${partInfo.name}`}
         >
           <div
             className="card-accent-strip"
@@ -254,11 +256,30 @@ export function InspectionModeView({
             </div>
           </header>
 
+          {/* Grades 7-9 Highlight Cards: Why It Matters + Key Number Fact */}
+          <div className="inspect-highlights">
+            <div className="why-matters-box">
+              <span className="highlight-label">
+                <Info size={13} />
+                <span>למה החלק הזה חשוב?</span>
+              </span>
+              <p className="highlight-text">{partInfo.whyItMatters}</p>
+            </div>
+
+            <div className="key-fact-box">
+              <span className="highlight-label is-fact">
+                <Hash size={13} />
+                <span>עובדת מפתח מספרית</span>
+              </span>
+              <p className="highlight-text">{partInfo.keyNumberFact}</p>
+            </div>
+          </div>
+
           {/* 2 Clean RTL Tabs */}
           <div
             className="two-tab-bar"
             role="tablist"
-            aria-label="לשוניות ניתוח חלק"
+            aria-label="לשוניות חקר החלק"
           >
             <button
               type="button"
@@ -295,7 +316,7 @@ export function InspectionModeView({
                 <div className="panel-section-header" style={{ marginBottom: 2 }}>
                   <span className="panel-section-title">
                     <Cpu size={14} />
-                    <span>תתי-רכיבים פנימיים (לחיצה להדגשה במודל)</span>
+                    <span>לחץ על תת-רכיב כדי להדגיש אותו במודל</span>
                   </span>
                   <span className="count-pill">
                     {partInfo.subComponents.length}

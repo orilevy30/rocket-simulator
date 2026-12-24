@@ -447,7 +447,7 @@ export function AssemblyModeView({
                 {selectedPartInfo.shortSummary}
               </p>
               <p className="part-summary-text">
-                {selectedPartInfo.engineeringRole}
+                {selectedPartInfo.whyItMatters}
               </p>
             </div>
 
@@ -466,11 +466,11 @@ export function AssemblyModeView({
 
         {!selectedPartInfo && (
           <div className="canvas-hint-pill glass-pill" aria-hidden="true">
-            <span>גרירה לסיבוב</span>
+            <span>גרור לסיבוב</span>
             <span>|</span>
-            <span>גלגלת להתקרבות</span>
+            <span>גלגל להתקרבות</span>
             <span>|</span>
-            <span>לחיצה על רכיב למידע או לחיצה כפולה לחקר מבודד</span>
+            <span>לחץ על חלק למידע או לחיצה כפולה לחקר מבודד</span>
           </div>
         )}
       </div>

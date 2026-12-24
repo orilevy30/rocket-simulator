@@ -17,13 +17,30 @@ export interface FlightSimulatorSceneProps {
   showVectors?: boolean;
 }
 
-/** Smooth monotonic mapping from physical altitude (m) to scene visual Y so liftoff & high space both look crisp */
+const FIN_PART_IDS: Record<RocketPropulsionType, string> = {
+  liquid: 'liq-legs',
+  solid: 'sol-fins',
+  hybrid: 'hyb-fins',
+};
+
+const NOSE_PART_IDS: Record<RocketPropulsionType, string> = {
+  liquid: 'liq-fairing',
+  solid: 'sol-nose-cone',
+  hybrid: 'hyb-nose-cone',
+};
+
+/** Smooth monotonic mapping from physical altitude (m) to scene visual Y */
 function altitudeToVisualY(altitudeM: number): number {
   const h = Math.max(0, altitudeM);
   if (h <= 250) {
-    return h * 0.2; // 0..250m -> 0..50 world units (dramatic pass of 22-unit launch tower)
+    return h * 0.2;
   }
   return 50 + 28 * Math.log1p((h - 250) / 140);
+}
+
+/** Map lateral drift (m) into visible apron coordinates */
+function driftToVisualXZ(offsetM: number): number {
+  return THREE.MathUtils.clamp(offsetM * 0.14, -14, 14);
 }
 
 function getRocketNozzleToCenter(rocketType: RocketPropulsionType): {
@@ -37,7 +54,6 @@ function getRocketNozzleToCenter(rocketType: RocketPropulsionType): {
     if (p.baseY < minY) minY = p.baseY;
     if (p.baseY + p.height > maxY) maxY = p.baseY + p.height;
   }
-  // Model group is positioned at [0, -cfg.centerY, 0], so bottom is (minY - cfg.centerY)
   return {
     nozzleOffset: cfg.centerY - minY,
     noseTopOffset: maxY - cfg.centerY,
@@ -121,7 +137,6 @@ const DynamicSkyAndStars: React.FC<{
     }
 
     if (starsRef.current) {
-      // Keep star dome centered around camera so stars stay infinitely distant as rocket climbs
       starsRef.current.position.copy(camera.position);
     }
     if (starMatRef.current) {
@@ -179,31 +194,26 @@ const LaunchPadComplex: React.FC<{
 
   return (
     <group position={[0, 0, 0]}>
-      {/* Ground desert/coastal apron plane */}
       <mesh position={[0, -0.55, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[120, 64]} />
         <meshStandardMaterial color="#1a2433" roughness={0.92} metalness={0.08} />
       </mesh>
 
-      {/* Concrete octagonal launch pad deck */}
       <mesh position={[0, -0.25, 0]} receiveShadow>
         <cylinderGeometry args={[9.5, 11.2, 0.6, 8]} />
         <meshStandardMaterial color="#334155" roughness={0.85} metalness={0.12} />
       </mesh>
 
-      {/* Dark recessed flame deflector trench */}
       <mesh position={[0, 0.06, 0]}>
         <cylinderGeometry args={[2.6, 2.2, 0.12, 24]} />
         <meshStandardMaterial color="#0f172a" roughness={0.9} metalness={0.2} />
       </mesh>
 
-      {/* Steel launch mount table ring */}
       <mesh position={[0, 0.16, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[Math.max(1.55, rocketRadius + 0.52), 0.18, 12, 36]} />
         <meshStandardMaterial color="#475569" roughness={0.45} metalness={0.78} />
       </mesh>
 
-      {/* 4 Animated Hold-Down Clamps */}
       {[0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].map((angle, idx) => (
         <group key={idx} rotation={[0, angle, 0]}>
           <group
@@ -224,15 +234,12 @@ const LaunchPadComplex: React.FC<{
         </group>
       ))}
 
-      {/* Umbilical Launch Tower standing on -X side */}
       <group position={[-4.8, 0, -0.6]}>
-        {/* Concrete base pedestal */}
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.4, 1.0, 2.4]} />
           <meshStandardMaterial color="#475569" roughness={0.85} metalness={0.15} />
         </mesh>
 
-        {/* 4 Vertical Steel Lattice Columns */}
         {[
           [-0.85, -0.85],
           [0.85, -0.85],
@@ -245,7 +252,6 @@ const LaunchPadComplex: React.FC<{
           </mesh>
         ))}
 
-        {/* Horizontal Tower Service Platforms */}
         {[3.2, 6.8, 10.4, 14.0, 17.6, 21.2].map((ty, i) => (
           <mesh key={i} position={[0, ty, 0]} castShadow>
             <boxGeometry args={[2.1, 0.16, 2.1]} />
@@ -253,7 +259,6 @@ const LaunchPadComplex: React.FC<{
           </mesh>
         ))}
 
-        {/* Retractable Umbilical Swing Arm */}
         <group ref={swingArmRef} position={[0.85, 11.2, 0.4]}>
           <mesh position={[1.85, 0, 0]} castShadow>
             <boxGeometry args={[3.7, 0.28, 0.34]} />
@@ -265,7 +270,6 @@ const LaunchPadComplex: React.FC<{
           </mesh>
         </group>
 
-        {/* Lightning Protection Mast */}
         <mesh position={[0, 23.6, 0]}>
           <cylinderGeometry args={[0.025, 0.06, 4.6, 8]} />
           <meshStandardMaterial color="#e2e8f0" roughness={0.35} metalness={0.85} />
@@ -310,7 +314,10 @@ const ExhaustPlumeSystem: React.FC<{
   useFrame((clockState, rawDelta) => {
     const delta = Math.min(rawDelta, 0.1);
     const s = stateRef.current;
-    const thrustFrac = maxThrustN > 0 ? THREE.MathUtils.clamp(s.thrustN / maxThrustN, 0, 1.1) : 0;
+    const thrustFrac =
+      s.phase !== 'crashed' && maxThrustN > 0
+        ? THREE.MathUtils.clamp(s.thrustN / maxThrustN, 0, 1.1)
+        : 0;
     const isBurning = thrustFrac > 0.02;
 
     if (plumeGroupRef.current) {
@@ -336,7 +343,6 @@ const ExhaustPlumeSystem: React.FC<{
       innerConeRef.current.scale.set(radScale * 0.85, lenScale * 0.95, radScale * 0.85);
     }
 
-    // Update InstancedMesh smoke/exhaust puffs
     if (smokeInstRef.current) {
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -374,7 +380,6 @@ const ExhaustPlumeSystem: React.FC<{
 
   return (
     <group ref={plumeGroupRef} visible={false}>
-      {/* Outer luminous flame envelope */}
       <mesh
         ref={outerConeRef}
         position={[0, -coneLength / 2, 0]}
@@ -391,7 +396,6 @@ const ExhaustPlumeSystem: React.FC<{
         />
       </mesh>
 
-      {/* Hot white-gold inner core */}
       <mesh
         ref={innerConeRef}
         position={[0, -coneLength * 0.34, 0]}
@@ -402,7 +406,6 @@ const ExhaustPlumeSystem: React.FC<{
         <meshBasicMaterial color={innerColor} transparent opacity={0.94} depthWrite={false} />
       </mesh>
 
-      {/* Mach-diamond shock nodes on Liquid engine plume */}
       {exhaustStyle === 'liquid' &&
         [1.1, 2.25, 3.45, 4.65].map((dy, i) => (
           <mesh key={i} position={[0, -dy, 0]} scale={[1 - i * 0.16, 1.4, 1 - i * 0.16]} raycast={noopRaycast}>
@@ -411,13 +414,11 @@ const ExhaustPlumeSystem: React.FC<{
           </mesh>
         ))}
 
-      {/* Instanced billowing smoke / exhaust puffs */}
       <instancedMesh ref={smokeInstRef} args={[undefined, undefined, particleCount]} raycast={noopRaycast}>
         <dodecahedronGeometry args={[1, 1]} />
         <meshStandardMaterial color={smokeColor} roughness={0.95} transparent opacity={smokeOpacity} depthWrite={false} />
       </instancedMesh>
 
-      {/* Dynamic warm engine glow illuminating pad & booster */}
       <pointLight
         ref={lightRef}
         position={[0, -1.6, 0]}
@@ -426,6 +427,188 @@ const ExhaustPlumeSystem: React.FC<{
         decay={1.8}
         intensity={0}
       />
+    </group>
+  );
+};
+
+/** Expanding dust/smoke impact cloud, warm spark burst, and detached scattered debris on crash */
+const CrashImpactEffects: React.FC<{
+  stateRef: React.MutableRefObject<SimulationState>;
+  crashElapsedRef: React.MutableRefObject<number | null>;
+}> = ({ stateRef, crashElapsedRef }) => {
+  const groupRef = useRef<THREE.Group>(null);
+  const dustInstRef = useRef<THREE.InstancedMesh>(null);
+  const sparkInstRef = useRef<THREE.InstancedMesh>(null);
+  const flashLightRef = useRef<THREE.PointLight>(null);
+  const debrisGroupRef = useRef<THREE.Group>(null);
+
+  const DUST_COUNT = 42;
+  const SPARK_COUNT = 34;
+
+  const { dustSeeds, sparkSeeds } = useMemo(() => {
+    let seed = 9191;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const dust = Array.from({ length: DUST_COUNT }, () => {
+      const a = rand() * Math.PI * 2;
+      const speed = 1.6 + rand() * 4.4;
+      return {
+        vx: Math.cos(a) * speed,
+        vy: 0.7 + rand() * 2.9,
+        vz: Math.sin(a) * speed,
+        baseScale: 0.55 + rand() * 1.15,
+        phaseOffset: rand() * 0.3,
+      };
+    });
+
+    const sparks = Array.from({ length: SPARK_COUNT }, () => {
+      const a = rand() * Math.PI * 2;
+      const speed = 3.2 + rand() * 6.5;
+      return {
+        vx: Math.cos(a) * speed,
+        vy: 3.5 + rand() * 6.5,
+        vz: Math.sin(a) * speed,
+        scale: 0.08 + rand() * 0.11,
+      };
+    });
+
+    return { dustSeeds: dust, sparkSeeds: sparks };
+  }, []);
+
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  useFrame(() => {
+    const s = stateRef.current;
+    const elapsed = crashElapsedRef.current;
+    const isCrashed = s.phase === 'crashed' && elapsed !== null;
+
+    if (groupRef.current) {
+      groupRef.current.visible = isCrashed;
+      if (isCrashed) {
+        groupRef.current.position.set(
+          driftToVisualXZ(s.horizontalOffsetX),
+          0.16,
+          driftToVisualXZ(s.horizontalOffsetZ)
+        );
+      }
+    }
+
+    if (!isCrashed || elapsed === null) return;
+
+    // Brief warm impact flash decaying rapidly over 0.55s
+    if (flashLightRef.current) {
+      flashLightRef.current.intensity =
+        elapsed < 0.55 ? 24 * Math.exp(-6.5 * elapsed) : 0;
+    }
+
+    // Detached debris pieces pop into view and settle on the ground
+    if (debrisGroupRef.current) {
+      const settle = Math.min(1, elapsed / 0.28);
+      debrisGroupRef.current.scale.setScalar(0.5 + 0.5 * settle);
+    }
+
+    // Expanding dust/smoke ring + lingering smoldering wisps
+    if (dustInstRef.current) {
+      for (let i = 0; i < DUST_COUNT; i++) {
+        const d = dustSeeds[i];
+        const t = Math.max(0, elapsed - d.phaseOffset * 0.4);
+        // First 2.6s expands outward; after that gently cycles soft smoldering plumes near center
+        if (i < 30) {
+          const drag = 1 - Math.exp(-1.15 * t);
+          const fade = Math.max(0, 1 - t / 3.4);
+          dummy.position.set(
+            d.vx * drag * 2.1,
+            Math.max(0.25, d.vy * drag * 1.45),
+            d.vz * drag * 2.1
+          );
+          const sc = d.baseScale * (0.4 + drag * 1.65) * fade;
+          dummy.scale.setScalar(Math.max(0.001, sc));
+        } else {
+          // Lingering slow-rising smoke wisps from crashed fuselage
+          const cycle = (t * 0.55 + d.phaseOffset * 3) % 1;
+          dummy.position.set(
+            d.vx * 0.25 * cycle,
+            0.4 + cycle * 4.2,
+            d.vz * 0.25 * cycle
+          );
+          const sc = d.baseScale * 0.75 * Math.sin(cycle * Math.PI);
+          dummy.scale.setScalar(Math.max(0.001, sc));
+        }
+        dummy.updateMatrix();
+        dustInstRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      dustInstRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    // Ballistic warm spark particles arcing outward & fading over ~1.4s
+    if (sparkInstRef.current) {
+      for (let i = 0; i < SPARK_COUNT; i++) {
+        const sp = sparkSeeds[i];
+        const life = 1.35;
+        if (elapsed > life) {
+          dummy.scale.setScalar(0.0001);
+        } else {
+          const t = elapsed;
+          const x = sp.vx * t;
+          const y = Math.max(0.08, sp.vy * t - 4.9 * t * t);
+          const z = sp.vz * t;
+          const fade = 1 - t / life;
+          dummy.position.set(x, y, z);
+          dummy.scale.setScalar(Math.max(0.001, sp.scale * fade));
+        }
+        dummy.updateMatrix();
+        sparkInstRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      sparkInstRef.current.instanceMatrix.needsUpdate = true;
+    }
+  });
+
+  return (
+    <group ref={groupRef} visible={false}>
+      {/* Expanding dust/smoke impact cloud */}
+      <instancedMesh ref={dustInstRef} args={[undefined, undefined, DUST_COUNT]} raycast={noopRaycast}>
+        <dodecahedronGeometry args={[1, 1]} />
+        <meshStandardMaterial
+          color="#94a3b8"
+          roughness={0.95}
+          transparent
+          opacity={0.52}
+          depthWrite={false}
+        />
+      </instancedMesh>
+
+      {/* Warm glowing spark burst */}
+      <instancedMesh ref={sparkInstRef} args={[undefined, undefined, SPARK_COUNT]} raycast={noopRaycast}>
+        <octahedronGeometry args={[1, 0]} />
+        <meshBasicMaterial color="#fb923c" />
+      </instancedMesh>
+
+      {/* Impact flash light */}
+      <pointLight ref={flashLightRef} position={[0, 1.4, 0]} color="#f97316" distance={28} decay={2} intensity={0} />
+
+      {/* 3 Detached scattered debris pieces resting beside the toppled rocket */}
+      <group ref={debrisGroupRef}>
+        {/* Detached stabilizer fin */}
+        <mesh position={[2.6, 0.14, 1.8]} rotation={[Math.PI / 2 - 0.12, 0.55, 0.22]} castShadow raycast={noopRaycast}>
+          <boxGeometry args={[1.35, 1.9, 0.09]} />
+          <meshStandardMaterial color="#1e293b" roughness={0.65} metalness={0.35} />
+        </mesh>
+
+        {/* Detached tilted nose cone shard */}
+        <mesh position={[-2.3, 0.48, 2.0]} rotation={[1.18, 0.4, -0.5]} castShadow raycast={noopRaycast}>
+          <coneGeometry args={[0.72, 1.65, 16]} />
+          <meshStandardMaterial color="#e2e8f0" roughness={0.55} metalness={0.25} />
+        </mesh>
+
+        {/* Scorched structural bulkhead collar ring */}
+        <mesh position={[1.8, 0.16, -2.1]} rotation={[Math.PI / 2 + 0.18, 0.3, 0.15]} castShadow raycast={noopRaycast}>
+          <torusGeometry args={[0.78, 0.1, 10, 24]} />
+          <meshStandardMaterial color="#475569" roughness={0.5} metalness={0.78} />
+        </mesh>
+      </group>
     </group>
   );
 };
@@ -466,16 +649,13 @@ const RecoveryParachute: React.FC<{
 
   return (
     <group ref={groupRef} position={[0, noseTopOffset + 0.1, 0]} visible={false}>
-      {/* Orange canopy dome */}
       <mesh geometry={canopyGeo} position={[0, 4.4, 0]} raycast={noopRaycast}>
         <meshStandardMaterial color="#f97316" roughness={0.55} side={THREE.DoubleSide} />
       </mesh>
-      {/* Crisp white equatorial band on canopy */}
       <mesh position={[0, 4.75, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={noopRaycast}>
         <torusGeometry args={[3.04, 0.08, 8, 28]} />
         <meshStandardMaterial color="#f8fafc" roughness={0.5} />
       </mesh>
-      {/* 8 Shroud suspension lines */}
       {Array.from({ length: shroudCount }).map((_, i) => {
         const a = (i / shroudCount) * Math.PI * 2;
         const topX = Math.cos(a) * 2.95;
@@ -484,12 +664,7 @@ const RecoveryParachute: React.FC<{
         const dir = new THREE.Vector3(topX, 4.4, topZ).normalize();
         const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
         return (
-          <mesh
-            key={i}
-            position={[topX / 2, 2.2, topZ / 2]}
-            quaternion={quat}
-            raycast={noopRaycast}
-          >
+          <mesh key={i} position={[topX / 2, 2.2, topZ / 2]} quaternion={quat} raycast={noopRaycast}>
             <cylinderGeometry args={[0.018, 0.018, len, 6]} />
             <meshBasicMaterial color="#e2e8f0" />
           </mesh>
@@ -499,26 +674,34 @@ const RecoveryParachute: React.FC<{
   );
 };
 
-/** Memoized static 3D rocket mount so live telemetry updates never re-render the rocket mesh tree */
-const STATIC_SIM_MODEL_PROPS = {
-  explodeAmount: 0,
-  cutawayMode: false,
-  showLabels: false,
-  selectedPartId: null,
-};
+/** Memoized 3D rocket mount supporting visually hidden missing parts without re-rendering at 60Hz */
+const MemoizedSimRocket = React.memo<{
+  rocketType: RocketPropulsionType;
+  hiddenParts: Record<string, boolean>;
+  hiddenPartsKey: string;
+}>(
+  ({ rocketType, hiddenParts }) => {
+    const props = {
+      explodeAmount: 0,
+      cutawayMode: false,
+      showLabels: false,
+      selectedPartId: null,
+      hiddenParts,
+    };
+    if (rocketType === 'liquid') return <LiquidRocketModel {...props} />;
+    if (rocketType === 'solid') return <SolidRocketModel {...props} />;
+    return <HybridRocketModel {...props} />;
+  },
+  (prev, next) =>
+    prev.rocketType === next.rocketType && prev.hiddenPartsKey === next.hiddenPartsKey
+);
 
-const MemoizedSimRocket = React.memo<{ rocketType: RocketPropulsionType }>(({ rocketType }) => {
-  if (rocketType === 'liquid') return <LiquidRocketModel {...STATIC_SIM_MODEL_PROPS} />;
-  if (rocketType === 'solid') return <SolidRocketModel {...STATIC_SIM_MODEL_PROPS} />;
-  return <HybridRocketModel {...STATIC_SIM_MODEL_PROPS} />;
-});
-
-/** Single dynamic 3D force vector arrow with unit-height scaled cylinder (zero geometry recreation) */
+/** Single dynamic 3D force vector arrow with unit-height scaled cylinder */
 interface ForceVectorArrowProps {
   xOffset: number;
   color: string;
   label: string;
-  directionSign: 1 | -1; // +1 up, -1 down
+  directionSign: 1 | -1;
   magnitudeN: number;
   referenceN: number;
   visible: boolean;
@@ -543,7 +726,6 @@ const ForceVectorArrow: React.FC<ForceVectorArrowProps> = ({
 
   return (
     <group position={[xOffset, 0, 0]}>
-      {/* Unit-height shaft scaled smoothly along Y (zero CylinderGeometry reallocation) */}
       <mesh
         position={[0, (directionSign * shaftLen) / 2, 0]}
         scale={[1, shaftLen, 1]}
@@ -552,7 +734,6 @@ const ForceVectorArrow: React.FC<ForceVectorArrowProps> = ({
         <cylinderGeometry args={[0.095, 0.095, 1, 12]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.75} roughness={0.25} />
       </mesh>
-      {/* Arrow head cone */}
       <mesh
         position={[0, directionSign * (shaftLen + tipH / 2), 0]}
         rotation={[directionSign === 1 ? 0 : Math.PI, 0, 0]}
@@ -562,7 +743,6 @@ const ForceVectorArrow: React.FC<ForceVectorArrowProps> = ({
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.85} roughness={0.22} />
       </mesh>
 
-      {/* Formal Hebrew Vector Label */}
       <Html
         position={[xOffset >= 0 ? 0.55 : -0.55, directionSign * Math.min(totalLen * 0.85, 5.2), 0]}
         center
@@ -594,7 +774,7 @@ const ForceVectorArrow: React.FC<ForceVectorArrowProps> = ({
   );
 };
 
-/** Inner 3D scene contents managing rocket flight motion, exhaust, vectors, and camera tracking */
+/** Inner 3D scene contents managing flight motion, wobble/tumble, crash impact, camera shake & vectors */
 const SimulatorWorld: React.FC<{
   simState: SimulationState;
   simParams: SimulationParams;
@@ -608,9 +788,36 @@ const SimulatorWorld: React.FC<{
     [rocketType]
   );
 
+  // Build stable hiddenParts map for visually missing parts in failure-testing mode
+  const hiddenPartsKey = [
+    rocketType,
+    simParams.hasFins === false ? 'nofins' : 'fins',
+    simParams.hasNoseCone === false ? 'nonose' : 'nose',
+    ...(simParams.missingParts ? [...simParams.missingParts].sort() : []),
+  ].join('|');
+
+  const hiddenParts = useMemo<Record<string, boolean>>(() => {
+    const map: Record<string, boolean> = {};
+    if (simParams.missingParts) {
+      for (const id of simParams.missingParts) {
+        map[id] = true;
+      }
+    }
+    if (simParams.hasFins === false) {
+      map[FIN_PART_IDS[rocketType]] = true;
+    }
+    if (simParams.hasNoseCone === false) {
+      map[NOSE_PART_IDS[rocketType]] = true;
+    }
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hiddenPartsKey]);
+
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const rocketRigRef = useRef<THREE.Group>(null);
-  const lastVisualYRef = useRef(0);
+  const lastTrackedPosRef = useRef(new THREE.Vector3(0, 0, 0));
+  const crashElapsedRef = useRef<number | null>(null);
+  const prevShakeOffsetRef = useRef(new THREE.Vector3(0, 0, 0));
   const { camera } = useThree();
 
   // Re-frame nicely on the launch pad whenever rocket type changes
@@ -622,44 +829,104 @@ const SimulatorWorld: React.FC<{
       controlsRef.current.target.set(0, startY, 0);
       controlsRef.current.update();
     }
-    lastVisualYRef.current = 0;
+    lastTrackedPosRef.current.set(0, 0, 0);
+    crashElapsedRef.current = null;
+    prevShakeOffsetRef.current.set(0, 0, 0);
   }, [rocketType, nozzleOffset, cfg.totalHeight, camera]);
 
-  // Smoothly move rocket vertically and track camera delta without fighting user OrbitControls
-  useFrame((clockState) => {
+  // Smoothly update rocket attitude, lateral drift, crash topple, and camera tracking + impact shake
+  useFrame((clockState, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.1);
     const s = stateRef.current;
-    const visualY = altitudeToVisualY(s.altitude);
 
-    if (rocketRigRef.current) {
-      // Subtle high-frequency acoustic vibration during active burn
-      const isBurning = s.thrustN > 0;
-      const shakeAmp = isBurning ? (cfg.physics.exhaustStyle === 'solid' ? 0.045 : 0.022) : 0;
-      const t = clockState.clock.elapsedTime;
-      const sx = shakeAmp * Math.sin(t * 75);
-      const sz = shakeAmp * Math.cos(t * 83);
-      rocketRigRef.current.position.set(sx, nozzleOffset + visualY, sz);
+    // Remove previous frame's transient camera shake before computing new frame
+    if (prevShakeOffsetRef.current.lengthSq() > 0) {
+      camera.position.sub(prevShakeOffsetRef.current);
+      prevShakeOffsetRef.current.set(0, 0, 0);
     }
 
-    const deltaY = visualY - lastVisualYRef.current;
-    if (Math.abs(deltaY) > 0.0001) {
-      camera.position.y += deltaY;
+    // Track real-time elapsed clock since crash impact (even though sim loop stops on crash)
+    if (s.phase === 'crashed') {
+      if (crashElapsedRef.current === null) {
+        crashElapsedRef.current = 0;
+      } else {
+        crashElapsedRef.current += delta;
+      }
+    } else {
+      crashElapsedRef.current = null;
+    }
+
+    const visualY = altitudeToVisualY(s.altitude);
+    const visualX = driftToVisualXZ(s.horizontalOffsetX);
+    const visualZ = driftToVisualXZ(s.horizontalOffsetZ);
+
+    if (rocketRigRef.current) {
+      if (s.phase === 'crashed') {
+        // Rocket toppled onto its side on the ground (~78 deg)
+        const restingY = Math.max(1.25, cfg.bodyRadius + 0.32);
+        rocketRigRef.current.position.set(visualX, restingY, visualZ);
+        rocketRigRef.current.rotation.set(0.08, s.yawRad * 0.35, -1.36);
+      } else {
+        const isBurning = s.thrustN > 0;
+        const shakeAmp = isBurning ? (cfg.physics.exhaustStyle === 'solid' ? 0.045 : 0.022) : 0;
+        const t = clockState.clock.elapsedTime;
+        const sx = shakeAmp * Math.sin(t * 75);
+        const sz = shakeAmp * Math.cos(t * 83);
+        rocketRigRef.current.position.set(visualX + sx, nozzleOffset + visualY, visualZ + sz);
+
+        if (s.phase === 'wobble' || s.phase === 'tumbling') {
+          rocketRigRef.current.rotation.set(s.pitchRad, s.yawRad, s.rollRad);
+        } else {
+          rocketRigRef.current.rotation.set(0, 0, 0);
+        }
+      }
+    }
+
+    // Smooth camera tracking delta (follows vertical climb and lateral wobble/crash drift)
+    const targetTrackX = visualX;
+    const targetTrackY = s.phase === 'crashed' ? 0 : visualY;
+    const targetTrackZ = visualZ;
+
+    const dx = targetTrackX - lastTrackedPosRef.current.x;
+    const dy = targetTrackY - lastTrackedPosRef.current.y;
+    const dz = targetTrackZ - lastTrackedPosRef.current.z;
+
+    if (Math.abs(dx) > 0.0001 || Math.abs(dy) > 0.0001 || Math.abs(dz) > 0.0001) {
+      camera.position.x += dx;
+      camera.position.y += dy;
+      camera.position.z += dz;
       if (controlsRef.current) {
-        controlsRef.current.target.y += deltaY;
+        controlsRef.current.target.x += dx;
+        controlsRef.current.target.y += dy;
+        controlsRef.current.target.z += dz;
         controlsRef.current.update();
       }
-      lastVisualYRef.current = visualY;
+      lastTrackedPosRef.current.set(targetTrackX, targetTrackY, targetTrackZ);
+    }
+
+    // Brief gentle camera shake decaying smoothly over 0.65s after crash impact
+    const ce = crashElapsedRef.current;
+    if (ce !== null && ce < 0.65) {
+      const decay = Math.exp(-5.0 * ce) * (1 - ce / 0.65);
+      const amp = 0.58 * decay;
+      prevShakeOffsetRef.current.set(
+        Math.sin(ce * 62) * amp,
+        Math.cos(ce * 74) * amp * 0.75,
+        Math.sin(ce * 51) * amp * 0.6
+      );
+      camera.position.add(prevShakeOffsetRef.current);
     }
   });
 
   const dragDirSign: 1 | -1 = simState.velocity >= 0 ? -1 : 1;
   const vectorXBase = cfg.bodyRadius + 1.55;
   const refForce = Math.max(cfg.physics.maxThrustN * 0.85, simState.weightN);
+  const vectorsActive = showVectors && simState.phase !== 'crashed';
 
   return (
     <>
       <DynamicSkyAndStars stateRef={stateRef} />
 
-      {/* Daylight-to-Space Studio Lighting */}
       <ambientLight intensity={0.42} color="#dbeafe" />
       <hemisphereLight args={['#e0f2fe', '#1e293b', 0.72]} />
       <directionalLight
@@ -687,9 +954,16 @@ const SimulatorWorld: React.FC<{
       {/* Stationary Launch Pad & Umbilical Tower */}
       <LaunchPadComplex stateRef={stateRef} rocketRadius={cfg.bodyRadius} />
 
-      {/* Flying Rocket Assembly Rig */}
+      {/* Ground Crash Impact Dust Cloud, Spark Burst & Detached Debris */}
+      <CrashImpactEffects stateRef={stateRef} crashElapsedRef={crashElapsedRef} />
+
+      {/* Flying / Wobbling / Crashed Rocket Assembly Rig */}
       <group ref={rocketRigRef} position={[0, nozzleOffset, 0]}>
-        <MemoizedSimRocket rocketType={rocketType} />
+        <MemoizedSimRocket
+          rocketType={rocketType}
+          hiddenParts={hiddenParts}
+          hiddenPartsKey={hiddenPartsKey}
+        />
 
         {/* Exhaust plume anchored at nozzle exit */}
         <group position={[0, -nozzleOffset + 0.15, 0]}>
@@ -703,8 +977,8 @@ const SimulatorWorld: React.FC<{
         {/* Recovery parachute canopy */}
         <RecoveryParachute noseTopOffset={noseTopOffset} stateRef={stateRef} />
 
-        {/* Live 3D Force Vectors */}
-        {showVectors && (
+        {/* Live 3D Force Vectors (hidden once crashed) */}
+        {vectorsActive && (
           <group>
             <ForceVectorArrow
               xOffset={vectorXBase}

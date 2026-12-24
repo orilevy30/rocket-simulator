@@ -11,29 +11,46 @@ import {
   Play,
   Rocket,
   RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
   Wind,
+  Wrench,
 } from 'lucide-react';
 import {
   ROCKET_TYPE_LIST,
   ROCKET_TYPES,
   type RocketPropulsionType,
 } from '../../data/rocketTypes';
+import { ROCKET_PARTS_DATA } from '../../data/rocketPartsData';
 import {
-  computeTsiolkovskyDeltaV,
   createInitialSimulationState,
   FIXED_DT,
   FLIGHT_PHASE_LABELS,
-  G0,
   stepSimulation,
   type SimulationParams,
   type SimulationState,
 } from '../../physics/simulationEngine';
 import { FlightSimulatorScene } from '../simulator/FlightSimulatorScene';
+import { CrashReportModal } from '../ui/CrashReportModal';
 
 export interface SimulatorModeViewProps {
   rocketType: RocketPropulsionType;
   onChangeRocketType: (type: RocketPropulsionType) => void;
+  missingParts: string[];
+  onClearMissingParts: () => void;
 }
+
+const FIN_PART_IDS: Record<RocketPropulsionType, string> = {
+  liquid: 'liq-legs',
+  solid: 'sol-fins',
+  hybrid: 'hyb-fins',
+};
+
+const NOSE_PART_IDS: Record<RocketPropulsionType, string> = {
+  liquid: 'liq-fairing',
+  solid: 'sol-nose-cone',
+  hybrid: 'hyb-nose-cone',
+};
 
 function formatAltitude(meters: number): string {
   if (meters >= 1000) {
@@ -53,25 +70,19 @@ function formatForceKN(newtons: number): string {
   return `${(newtons / 1000).toFixed(1)} kN`;
 }
 
-function formatPressureKPa(pascals: number): string {
-  if (pascals >= 1000) {
-    return `${(pascals / 1000).toFixed(2)} kPa`;
-  }
-  return `${Math.round(pascals)} Pa`;
-}
-
 interface DualChartProps {
   history: SimulationState['history'];
 }
 
 function TelemetryDualChart({ history }: DualChartProps) {
   const width = 330;
-  const height = 104;
+  const height = 96;
   const padX = 8;
   const padY = 10;
 
   const { altPath, velPath, maxAltLabel, maxVelLabel } = useMemo(() => {
-    const pts = history.length > 0 ? history : [{ time: 0, altitude: 0, velocity: 0 }];
+    const pts =
+      history.length > 0 ? history : [{ time: 0, altitude: 0, velocity: 0 }];
     const maxTime = Math.max(5, pts[pts.length - 1].time);
     let maxAlt = 100;
     let minVel = 0;
@@ -84,12 +95,19 @@ function TelemetryDualChart({ history }: DualChartProps) {
     }
     const velSpan = Math.max(20, maxVel - minVel);
 
-    const buildPath = (getter: (p: { time: number; altitude: number; velocity: number }) => number, minV: number, span: number) =>
+    const buildPath = (
+      getter: (p: { time: number; altitude: number; velocity: number }) => number,
+      minV: number,
+      span: number
+    ) =>
       pts
         .map((p, idx) => {
           const x = padX + (p.time / maxTime) * (width - padX * 2);
           const norm = (getter(p) - minV) / span;
-          const y = height - padY - Math.max(0, Math.min(1, norm)) * (height - padY * 2);
+          const y =
+            height -
+            padY -
+            Math.max(0, Math.min(1, norm)) * (height - padY * 2);
           return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
         })
         .join(' ');
@@ -125,12 +143,30 @@ function TelemetryDualChart({ history }: DualChartProps) {
         role="img"
         aria-label="גרף גובה ומהירות לאורך זמן"
       >
-        {/* Gridlines */}
-        <line x1={padX} y1={padY} x2={width - padX} y2={padY} stroke="rgba(148,163,184,0.14)" strokeDasharray="3 3" />
-        <line x1={padX} y1={height / 2} x2={width - padX} y2={height / 2} stroke="rgba(148,163,184,0.14)" strokeDasharray="3 3" />
-        <line x1={padX} y1={height - padY} x2={width - padX} y2={height - padY} stroke="rgba(148,163,184,0.22)" />
+        <line
+          x1={padX}
+          y1={padY}
+          x2={width - padX}
+          y2={padY}
+          stroke="rgba(148,163,184,0.14)"
+          strokeDasharray="3 3"
+        />
+        <line
+          x1={padX}
+          y1={height / 2}
+          x2={width - padX}
+          y2={height / 2}
+          stroke="rgba(148,163,184,0.14)"
+          strokeDasharray="3 3"
+        />
+        <line
+          x1={padX}
+          y1={height - padY}
+          x2={width - padX}
+          y2={height - padY}
+          stroke="rgba(148,163,184,0.22)"
+        />
 
-        {/* Altitude Path */}
         <path
           d={altPath}
           fill="none"
@@ -140,7 +176,6 @@ function TelemetryDualChart({ history }: DualChartProps) {
           strokeLinecap="round"
         />
 
-        {/* Velocity Path */}
         <path
           d={velPath}
           fill="none"
@@ -157,16 +192,41 @@ function TelemetryDualChart({ history }: DualChartProps) {
 export function SimulatorModeView({
   rocketType,
   onChangeRocketType,
+  missingParts,
+  onClearMissingParts,
 }: SimulatorModeViewProps) {
   const [throttlePercent, setThrottlePercent] = useState(100);
   const [payloadMassKg, setPayloadMassKg] = useState(2500);
   const [fuelPercent, setFuelPercent] = useState(100);
   const [dragEnabled, setDragEnabled] = useState(true);
+  const [hasFins, setHasFins] = useState(
+    () => !missingParts.includes(FIN_PART_IDS[rocketType])
+  );
+  const [hasNoseCone, setHasNoseCone] = useState(
+    () => !missingParts.includes(NOSE_PART_IDS[rocketType])
+  );
   const [isPhysicsOpen, setIsPhysicsOpen] = useState(true);
 
   const rocketConfig = ROCKET_TYPES[rocketType];
   const isThrottleable = rocketConfig.physics.throttleable;
   const effectiveThrottlePercent = isThrottleable ? throttlePercent : 100;
+
+  // Keep fin/nose toggles synced when arriving from Builder Lab with missing parts
+  useEffect(() => {
+    setHasFins(!missingParts.includes(FIN_PART_IDS[rocketType]));
+    setHasNoseCone(!missingParts.includes(NOSE_PART_IDS[rocketType]));
+  }, [missingParts, rocketType]);
+
+  const effectiveMissingParts = useMemo(() => {
+    const finId = FIN_PART_IDS[rocketType];
+    const noseId = NOSE_PART_IDS[rocketType];
+    const filtered = missingParts.filter((id) => {
+      if (id === finId && hasFins) return false;
+      if (id === noseId && hasNoseCone) return false;
+      return true;
+    });
+    return filtered;
+  }, [missingParts, rocketType, hasFins, hasNoseCone]);
 
   const simParams = useMemo<SimulationParams>(
     () => ({
@@ -175,8 +235,20 @@ export function SimulatorModeView({
       payloadMassKg,
       fuelPercent,
       dragEnabled,
+      hasFins,
+      hasNoseCone,
+      missingParts: effectiveMissingParts,
     }),
-    [rocketType, effectiveThrottlePercent, payloadMassKg, fuelPercent, dragEnabled]
+    [
+      rocketType,
+      effectiveThrottlePercent,
+      payloadMassKg,
+      fuelPercent,
+      dragEnabled,
+      hasFins,
+      hasNoseCone,
+      effectiveMissingParts,
+    ]
   );
 
   const [simState, setSimState] = useState<SimulationState>(() =>
@@ -188,24 +260,17 @@ export function SimulatorModeView({
 
   // Reset prelaunch state cleanly when switching rocket type
   useEffect(() => {
-    const initial = createInitialSimulationState({
-      rocketType,
-      throttle: ROCKET_TYPES[rocketType].physics.throttleable
-        ? throttlePercent / 100
-        : 1,
-      payloadMassKg,
-      fuelPercent,
-      dragEnabled,
-    });
+    const initial = createInitialSimulationState(simParamsRef.current);
     simStateRef.current = initial;
     setSimState(initial);
-    // Only reset on rocketType change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rocketType]);
 
-  // Keep prelaunch live preview updated when sliders change before launch
+  // Keep prelaunch live preview updated when sliders or toggles change before launch
   useEffect(() => {
-    if (simStateRef.current.phase === 'prelaunch' && !simStateRef.current.isRunning) {
+    if (
+      simStateRef.current.phase === 'prelaunch' &&
+      !simStateRef.current.isRunning
+    ) {
       const updated = createInitialSimulationState(simParams);
       simStateRef.current = updated;
       setSimState(updated);
@@ -256,7 +321,8 @@ export function SimulatorModeView({
 
   const handleLaunch = useCallback(() => {
     const base =
-      simStateRef.current.phase === 'landed'
+      simStateRef.current.phase === 'landed' ||
+      simStateRef.current.phase === 'crashed'
         ? createInitialSimulationState(simParamsRef.current)
         : simStateRef.current;
 
@@ -283,41 +349,47 @@ export function SimulatorModeView({
     setSimState(next);
   }, []);
 
+  // Preserves ALL current slider & toggle settings while resetting to prelaunch
   const handleResetLaunch = useCallback(() => {
     const initial = createInitialSimulationState(simParamsRef.current);
     simStateRef.current = initial;
     setSimState(initial);
   }, []);
 
+  const handleRestoreAllParts = useCallback(() => {
+    onClearMissingParts();
+    setHasFins(true);
+    setHasNoseCone(true);
+  }, [onClearMissingParts]);
+
   const handleSelectRocket = (nextType: RocketPropulsionType) => {
     if (nextType === rocketType) {
       return;
     }
+    onClearMissingParts();
     onChangeRocketType(nextType);
   };
-
-  // Physics live calculations for Tsiolkovsky & Newton panel
-  const dryMassWithPayload =
-    rocketConfig.physics.dryMassKg + Math.max(0, payloadMassKg);
-  const initialMassTotal =
-    dryMassWithPayload +
-    rocketConfig.physics.propellantMassKg * (fuelPercent / 100);
-  const liveDeltaV = computeTsiolkovskyDeltaV(
-    rocketConfig.physics.ispSeconds,
-    initialMassTotal,
-    dryMassWithPayload
-  );
-  const massRatio =
-    dryMassWithPayload > 0 ? initialMassTotal / dryMassWithPayload : 1;
 
   const isBurnPhase =
     simState.phase === 'ignition' ||
     simState.phase === 'liftoff' ||
     simState.phase === 'powered-ascent';
+  const isDangerPhase =
+    simState.phase === 'wobble' ||
+    simState.phase === 'tumbling' ||
+    simState.phase === 'crashed';
   const isPrelaunch = simState.phase === 'prelaunch';
 
+  const missingNames = useMemo(
+    () =>
+      effectiveMissingParts.map(
+        (id) => ROCKET_PARTS_DATA[id]?.name ?? id
+      ),
+    [effectiveMissingParts]
+  );
+
   const throttleBg = `linear-gradient(to left, #fb923c 0%, #38bdf8 ${((effectiveThrottlePercent - 20) / 80) * 100}%, rgba(51, 65, 85, 0.85) ${((effectiveThrottlePercent - 20) / 80) * 100}%, rgba(51, 65, 85, 0.85) 100%)`;
-  const payloadBg = `linear-gradient(to left, #38bdf8 0%, #818cf8 ${(payloadMassKg / 25000) * 100}%, rgba(51, 65, 85, 0.85) ${(payloadMassKg / 25000) * 100}%, rgba(51, 65, 85, 0.85) 100%)`;
+  const payloadBg = `linear-gradient(to left, #38bdf8 0%, #818cf8 ${(payloadMassKg / 120000) * 100}%, rgba(51, 65, 85, 0.85) ${(payloadMassKg / 120000) * 100}%, rgba(51, 65, 85, 0.85) 100%)`;
   const fuelBg = `linear-gradient(to left, #34d399 0%, #38bdf8 ${((fuelPercent - 10) / 90) * 100}%, rgba(51, 65, 85, 0.85) ${((fuelPercent - 10) / 90) * 100}%, rgba(51, 65, 85, 0.85) 100%)`;
 
   return (
@@ -336,7 +408,7 @@ export function SimulatorModeView({
         {/* Right-Side Live Flight Control Panel */}
         <aside
           className="sim-right-panel glass-panel ui-interactive"
-          aria-label="בקרת שיגור ופרמטרים פיזיקליים"
+          aria-label="בקרת שיגור ופרמטרים"
         >
           <div className="sim-right-scroll">
             {/* Rocket Type Selector */}
@@ -344,7 +416,7 @@ export function SimulatorModeView({
               <div className="panel-section-header">
                 <span className="panel-section-title">
                   <Rocket size={14} />
-                  <span>בחירת דגם רקטה לשיגור</span>
+                  <span>בחר דגם רקטה לשיגור</span>
                 </span>
               </div>
               <div className="sim-type-grid" role="group" aria-label="סוג רקטה">
@@ -363,12 +435,38 @@ export function SimulatorModeView({
               </div>
             </section>
 
+            {/* Incomplete Rocket Warning from Builder Lab */}
+            {effectiveMissingParts.length > 0 && (
+              <section className="panel-section">
+                <div className="incomplete-warning-card" role="alert">
+                  <div className="incomplete-warning-head">
+                    <ShieldAlert size={15} />
+                    <span>
+                      בדיקת כשל: חסרים {effectiveMissingParts.length} רכיבים
+                    </span>
+                  </div>
+                  <p className="incomplete-warning-list">
+                    {missingNames.join(' · ')}
+                  </p>
+                  <button
+                    type="button"
+                    className="btn-glass btn-compact"
+                    style={{ width: '100%' }}
+                    onClick={handleRestoreAllParts}
+                  >
+                    <Wrench size={13} />
+                    <span>התקן את כל החלקים</span>
+                  </button>
+                </div>
+              </section>
+            )}
+
             {/* Flight Parameters */}
             <section className="panel-section">
               <div className="panel-section-header">
                 <span className="panel-section-title">
                   <Gauge size={14} />
-                  <span>פרמטרי מנוע ומסה</span>
+                  <span>פרמטרי מנוע, משקל ויציבות</span>
                 </span>
               </div>
 
@@ -404,7 +502,7 @@ export function SimulatorModeView({
                 )}
               </div>
 
-              {/* Payload Mass Slider */}
+              {/* Payload Mass Slider (up to 120,000 kg so students can test TWR < 1 crashes) */}
               <div className="slider-control-group">
                 <div className="slider-label-row">
                   <span>מסת מטען ייעודי (ק&quot;ג)</span>
@@ -415,8 +513,8 @@ export function SimulatorModeView({
                 <input
                   type="range"
                   min={0}
-                  max={25000}
-                  step={500}
+                  max={120000}
+                  step={2500}
                   value={payloadMassKg}
                   disabled={!isPrelaunch}
                   aria-label="מסת מטען ייעודי בקילוגרמים"
@@ -450,21 +548,55 @@ export function SimulatorModeView({
                 />
               </div>
 
-              {/* Air Drag Toggle */}
-              <button
-                type="button"
-                className={`toggle-row-card ${dragEnabled ? 'is-active' : ''}`}
-                onClick={() => setDragEnabled((prev) => !prev)}
-                aria-pressed={dragEnabled}
-              >
-                <span className="toggle-row-label">
-                  <span className="toggle-row-icon" aria-hidden="true">
-                    <Wind size={14} />
+              {/* Stability & Failure-Testing Toggles */}
+              <div className="toggle-stack">
+                <button
+                  type="button"
+                  className={`toggle-row-card ${hasFins ? 'is-active' : ''}`}
+                  disabled={!isPrelaunch}
+                  onClick={() => setHasFins((prev) => !prev)}
+                  aria-pressed={hasFins}
+                >
+                  <span className="toggle-row-label">
+                    <span className="toggle-row-icon" aria-hidden="true">
+                      <ShieldCheck size={14} />
+                    </span>
+                    <span>סנפירי ייצוב מותקנים</span>
                   </span>
-                  <span>התנגדות אוויר (גרר אווירודינמי)</span>
-                </span>
-                <span className="switch-track" aria-hidden="true" />
-              </button>
+                  <span className="switch-track" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  className={`toggle-row-card ${hasNoseCone ? 'is-active' : ''}`}
+                  disabled={!isPrelaunch}
+                  onClick={() => setHasNoseCone((prev) => !prev)}
+                  aria-pressed={hasNoseCone}
+                >
+                  <span className="toggle-row-label">
+                    <span className="toggle-row-icon" aria-hidden="true">
+                      <Rocket size={14} />
+                    </span>
+                    <span>חרטום אווירודינמי מותקן</span>
+                  </span>
+                  <span className="switch-track" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  className={`toggle-row-card ${dragEnabled ? 'is-active' : ''}`}
+                  onClick={() => setDragEnabled((prev) => !prev)}
+                  aria-pressed={dragEnabled}
+                >
+                  <span className="toggle-row-label">
+                    <span className="toggle-row-icon" aria-hidden="true">
+                      <Wind size={14} />
+                    </span>
+                    <span>התנגדות אוויר (גרר)</span>
+                  </span>
+                  <span className="switch-track" aria-hidden="true" />
+                </button>
+              </div>
 
               {simState.insufficientThrust && (
                 <div
@@ -474,8 +606,9 @@ export function SimulatorModeView({
                 >
                   <AlertTriangle size={14} />
                   <span>
-                    יחס דחף למשקל נמוך מ-1: הדחף המרבי אינו גובר על משקל הרקטה.
-                    העלו את המצערת או הקטינו את מסת המטען.
+                    יחס דחף למשקל נמוך מ-1 (TWR = {simState.twr.toFixed(2)}):
+                    הרקטה כבדה מדי ועלולה ליפול חזרה לכן השיגור. ניתן לשגר כדי
+                    לצפות בכשל.
                   </span>
                 </div>
               )}
@@ -488,7 +621,11 @@ export function SimulatorModeView({
               type="button"
               className="launch-btn"
               onClick={handleLaunch}
-              disabled={simState.isRunning && simState.phase !== 'landed'}
+              disabled={
+                simState.isRunning &&
+                simState.phase !== 'landed' &&
+                simState.phase !== 'crashed'
+              }
             >
               <Rocket size={16} />
               <span>שגר רקטה</span>
@@ -516,9 +653,8 @@ export function SimulatorModeView({
           </div>
         </aside>
 
-        {/* Left Column: Telemetry HUD + Physics Behind the Rocket */}
+        {/* Left Column: Telemetry HUD + Middle-School Physics Behind the Rocket */}
         <div className="sim-left-column">
-          {/* Telemetry HUD */}
           <section
             className="telemetry-hud glass-panel-strong"
             aria-label="טלמטריית טיסה בזמן אמת"
@@ -526,15 +662,17 @@ export function SimulatorModeView({
             <div className="telemetry-top-row">
               <span className="panel-section-title">
                 <Activity size={14} />
-                <span>טלמטריה בזמן אמת</span>
+                <span>נתוני טיסה בזמן אמת</span>
               </span>
               <span
                 className={`phase-badge ${
-                  isBurnPhase
-                    ? 'is-burn'
-                    : simState.phase === 'landed'
-                      ? 'is-landed'
-                      : ''
+                  isDangerPhase
+                    ? 'is-crash'
+                    : isBurnPhase
+                      ? 'is-burn'
+                      : simState.phase === 'landed'
+                        ? 'is-landed'
+                        : ''
                 }`}
               >
                 {FLIGHT_PHASE_LABELS[simState.phase]}
@@ -573,9 +711,9 @@ export function SimulatorModeView({
                 </span>
               </div>
               <div className="telemetry-cell">
-                <span className="telemetry-cell-label">זמן טיסה</span>
+                <span className="telemetry-cell-label">יחס דחף/משקל</span>
                 <span className="telemetry-cell-value">
-                  T+{simState.time.toFixed(1)}s
+                  {simState.twr.toFixed(2)}
                 </span>
               </div>
             </div>
@@ -583,7 +721,7 @@ export function SimulatorModeView({
             <TelemetryDualChart history={simState.history} />
           </section>
 
-          {/* Physics Behind the Rocket Panel */}
+          {/* Grades 7-9 Physics Panel (Zero University Math) */}
           <section
             className={`physics-panel glass-panel ${
               isPhysicsOpen ? '' : 'is-collapsed'
@@ -615,105 +753,75 @@ export function SimulatorModeView({
                     1. החוק השלישי של ניוטון (פעולה ותגובה)
                   </h3>
                   <p className="physics-law-text">
-                    המנוע פולט מסת גזים לוהטים לאחור במהירות גבוהה; בתגובה מופעל
-                    כוח דחף שווה ומנוגד כלפי מעלה, הפועל גם בריק מוחלט ללא צורך
-                    באוויר חיצוני.
-                  </p>
-                </div>
-
-                {/* 2. Newton's Second Law */}
-                <div className="physics-law-card">
-                  <h3 className="physics-law-title">
-                    2. החוק השני של ניוטון ושינוי המסה
-                  </h3>
-                  <div className="formula-box">
-                    F_net = T - W - D = m · a
-                  </div>
-                  <p className="physics-law-text">
-                    ככל שהדלק נשרף, מסת הרקטה קטנה ולכן אותו דחף מייצר תאוצה
-                    גבוהה יותר בהמשך הטיפוס.
+                    המנוע דוחף גזים לוהטים בעוצמה כלפי מטה, ובתגובה הגזים
+                    דוחפים את הרקטה כלפי מעלה בכוח שווה והפוך — ולכן רקטה
+                    פועלת גם בחלל שבו אין אוויר.
                   </p>
                   <div className="physics-live-row">
                     <span className="live-metric-chip">
-                      דחף: <span className="mono-label">{formatForceKN(simState.thrustN)}</span>
-                    </span>
-                    <span className="live-metric-chip">
-                      משקל: <span className="mono-label">{formatForceKN(simState.weightN)}</span>
-                    </span>
-                    <span className="live-metric-chip">
-                      גרר: <span className="mono-label">{formatForceKN(simState.dragN)}</span>
-                    </span>
-                    <span className="live-metric-chip">
-                      תאוצה: <span className="mono-label">{simState.acceleration.toFixed(1)} m/s²</span>
+                      כוח דחף כלפי מעלה:{' '}
+                      <span className="mono-label">
+                        {formatForceKN(simState.thrustN)}
+                      </span>
                     </span>
                   </div>
                 </div>
 
-                {/* 3. Tsiolkovsky Rocket Equation */}
+                {/* 2. Newton's Second Law & Fuel Weight Drop */}
                 <div className="physics-law-card">
                   <h3 className="physics-law-title">
-                    3. נוסחת טסיולקובסקי (משוואת הטיל)
+                    2. החוק השני של ניוטון וירידת משקל הדלק
                   </h3>
-                  <div className="formula-box">
-                    Δv = Isp · g0 · ln(m0 / mf)
-                  </div>
+                  <div className="formula-box">F = m × a</div>
                   <p className="physics-law-text">
-                    קובעת את תוספת המהירות המרבית שרקטה יכולה להשיג בהתאם למתקף
-                    הסגולי של המנוע וליחס בין המסה ההתחלתית למסה הסופית הריקה.
+                    כדי שהרקטה תמריא, הדחף חייב להיות גדול מכוח המשיכה. ככל
+                    שהדלק נשרף הרקטה נהיית קלה יותר, ולכן אותו מנוע מאיץ אותה
+                    מהר יותר בהמשך הטיסה.
                   </p>
                   <div className="physics-live-row">
                     <span className="live-metric-chip">
-                      Isp: <span className="mono-label">{rocketConfig.physics.ispSeconds} s</span>
+                      משקל:{' '}
+                      <span className="mono-label">
+                        {formatForceKN(simState.weightN)}
+                      </span>
                     </span>
                     <span className="live-metric-chip">
-                      g0: <span className="mono-label">{G0.toFixed(2)} m/s²</span>
+                      מסה:{' '}
+                      <span className="mono-label">
+                        {formatNumber(Math.round(simState.massKg))} kg
+                      </span>
                     </span>
                     <span className="live-metric-chip">
-                      m0/mf: <span className="mono-label">{massRatio.toFixed(2)}</span>
-                    </span>
-                    <span className="live-metric-chip">
-                      Δv כולל: <span className="mono-label">{formatNumber(Math.round(liveDeltaV))} m/s</span>
-                    </span>
-                    <span className="live-metric-chip">
-                      Δv נותר: <span className="mono-label">{formatNumber(Math.round(simState.deltaVRemaining))} m/s</span>
+                      תאוצה:{' '}
+                      <span className="mono-label">
+                        {simState.acceleration.toFixed(1)} m/s²
+                      </span>
                     </span>
                   </div>
                 </div>
 
-                {/* 4. De Laval Nozzle */}
+                {/* 3. Drag & Stability (CG vs CP) */}
                 <div className="physics-law-card">
                   <h3 className="physics-law-title">
-                    4. עקרון נחיר דה-לוואל (מתכנס-מתבדר)
+                    3. התנגדות אוויר ויציבות (מרכז כובד מול מרכז לחץ)
                   </h3>
                   <p className="physics-law-text">
-                    הגזים הדחוסים מואצים בצוואר הצר עד למהירות הקול (מאך 1),
-                    ובהמשך מתפשטים בפעמון המתרחב ומאיצים למהירות על-קולית המגדילה
-                    משמעותית את הדחף והיעילות.
-                  </p>
-                </div>
-
-                {/* 5. Aerodynamic Drag & Max-Q */}
-                <div className="physics-law-card">
-                  <h3 className="physics-law-title">
-                    5. גרר אווירודינמי ולחץ דינמי שיא (Max-Q)
-                  </h3>
-                  <div className="formula-box">
-                    q = 0.5 · ρ(h) · v²
-                  </div>
-                  <p className="physics-law-text">
-                    הלחץ האווירודינמי מגיע לשיא (Max-Q) כאשר מהירות הרקטה כבר
-                    גבוהה אך צפיפות האוויר עדיין משמעותית, ולאחר מכן דועך ככל
-                    שהאטמוספירה מידלדלת.
+                    חרטום מחודד מקטין את התנגדות האוויר (הגרר), והסנפירים
+                    בתחתית מושכים את מרכז הלחץ לאחור — מאחורי מרכז הכובד —
+                    וכך שומרים על טיסה ישרה ומונעים סחרור.
                   </p>
                   <div className="physics-live-row">
                     <span className="live-metric-chip">
-                      לחץ דינמי q: <span className="mono-label">{formatPressureKPa(simState.dynamicPressurePa)}</span>
+                      כוח גרר:{' '}
+                      <span className="mono-label">
+                        {formatForceKN(simState.dragN)}
+                      </span>
                     </span>
                     <span className="live-metric-chip">
-                      שיא Max-Q: <span className="mono-label">{formatPressureKPa(simState.maxQPa)}</span>
-                    </span>
-                    <span className="live-metric-chip">
-                      צפיפות ρ: <span className="mono-label">{simState.airDensity.toFixed(3)} kg/m³</span>
+                      יציבות:{' '}
+                      <span>
+                        {hasFins && hasNoseCone ? 'תקינה' : 'לא יציבה'}
+                      </span>
                     </span>
                   </div>
                 </div>
@@ -721,6 +829,14 @@ export function SimulatorModeView({
             )}
           </section>
         </div>
+
+        {/* Crash Report Modal when Rocket Crashes */}
+        {simState.phase === 'crashed' && simState.crashReport && (
+          <CrashReportModal
+            report={simState.crashReport}
+            onReturnToDesign={handleResetLaunch}
+          />
+        )}
       </div>
     </>
   );
